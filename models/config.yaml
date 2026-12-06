@@ -1,0 +1,45 @@
+# Model endpoints, quantisation and default inference parameters used for evaluation.
+# Open-weight models served locally through Ollama.
+
+provider: ollama
+base_url: http://localhost:11434
+
+# Applied to every call unless a prompt's default_params / model variant overrides it.
+inference_defaults:
+  temperature: 0.0
+  seed: 42
+  num_ctx: 4096
+
+hardware:
+  description: "Laptop, CPU only (Intel Core Ultra 7 265U, 12 cores, 31 GB RAM, no discrete GPU)"
+  accelerator: none
+
+# cost_per_1k_tokens: price of a hosted endpoint for the same model. 0.0 for local inference
+# (hardware cost is not billed per token). Fill it in when evaluating a hosted open-weight endpoint.
+models:
+  qwen2.5:0.5b:
+    family: Qwen
+    display_name: Qwen2.5-0.5B-Instruct
+    size_params: 0.49B
+    quantization: Q4_K_M
+    context_window: 32768
+    license: Apache-2.0
+    cost_per_1k_tokens: {input: 0.0, output: 0.0}
+
+  deepseek-coder:1.3b:
+    family: DeepSeek
+    display_name: DeepSeek-Coder-1.3B
+    size_params: 1.3B
+    quantization: Q4_0
+    context_window: 16384
+    license: DeepSeek License (permits commercial use)
+    cost_per_1k_tokens: {input: 0.0, output: 0.0}
+
+  mistral:latest:
+    family: Mistral
+    display_name: Mistral-7B
+    size_params: 7.2B
+    quantization: Q4_K_M
+    context_window: 32768
+    license: Apache-2.0
+    cost_per_1k_tokens: {input: 0.0, output: 0.0}

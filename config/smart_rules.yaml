@@ -1,0 +1,100 @@
+# Domain knowledge: SMART attribute rules for drive-health triage.
+# Single source of truth. Thresholds apply to RAW values only (never normalized values).
+# Used by: schemas/rules.py (reference rule engine), prompt templates, golden-set builder, tests.
+
+version: "1.0.0"
+
+attributes:
+  - id: 5
+    key: smart_5
+    name: Retired Sectors
+    category: media_degradation
+    category_label: Media Degradation
+    warning: 5
+    critical: 9
+    drive_defect: true
+    aliases: [Reallocated_Sector_Ct, Retired_Block_Count, Reallocated_Sectors_Count]
+    interpretation: Permanent media defects have been remapped. Increasing count indicates platter degradation.
+
+  - id: 187
+    key: smart_187
+    name: Reported Uncorrectable Errors
+    category: data_integrity
+    category_label: Data Integrity
+    warning: 1
+    critical: 100
+    drive_defect: true
+    aliases: [Reported_Uncorrect, Reported_Uncorrectable_Errors]
+    interpretation: Host-visible uncorrectable read/write failures. One of the strongest predictors of failure.
+
+  - id: 188
+    key: smart_188
+    name: Command Timeout
+    category: firmware_issue
+    category_label: Firmware Issue
+    warning: 500
+    critical: null
+    drive_defect: true
+    aliases: [Command_Timeout]
+    interpretation: Commands not completing within the expected time. Often associated with media retries, firmware hangs, or servo problems.
+
+  - id: 191
+    key: smart_191
+    name: Shock Count
+    category: environmental_damage
+    category_label: Environmental Damage
+    warning: 20
+    critical: null
+    drive_defect: true
+    aliases: [G-Sense_Error_Rate, Shock_Count]
+    interpretation: Indicates physical shocks experienced by the drive. High counts may correlate with future failure.
+
+  - id: 197
+    key: smart_197
+    name: Pending Spare
+    category: active_media_failure
+    category_label: Active Media Failure
+    warning: 5
+    critical: null
+    drive_defect: true
+    aliases: [Current_Pending_Sector, Pending_Spare]
+    interpretation: Unstable sectors awaiting remap. Strong failure indicator. Often more concerning than SMART 5.
+
+  - id: 199
+    key: smart_199
+    name: CRC Error Count
+    category: interface_path
+    category_label: Interface Path
+    warning: 5
+    critical: null
+    drive_defect: false
+    aliases: [UDMA_CRC_Error_Count, CRC_Error_Count]
+    interpretation: Usually a cable, backplane, connector, or controller issue. Not necessarily a drive defect.
+
+# Organisation policy that turns per-attribute levels into one drive verdict.
+decision_policy:
+  - "Level of one attribute: CRITICAL if raw >= its critical threshold; WARNING if raw >= its warning threshold; otherwise OK. Attributes with no critical threshold can only be WARNING."
+  - "triggered_attributes = every attribute at WARNING or CRITICAL, as a sorted list of SMART ids. A missing (null) reading is never triggered."
+  - "Drive-defect attributes are 5, 187, 188, 191, 197. SMART 199 is an interface-path signal, not a drive defect."
+  - "health_status = Critical if any attribute is CRITICAL, or if two or more drive-defect attributes are triggered."
+  - "health_status = At_Risk if at least one attribute is triggered but the Critical condition is not met."
+  - "health_status = Healthy if nothing is triggered."
+  - "failure_category = none when Healthy; multiple_failures when two or more drive-defect attributes are triggered; otherwise the category of the single drive-defect attribute triggered; if only SMART 199 is triggered it is interface_path."
+
+# Reference action per verdict (used for the report-generator ground truth).
+actions:
+  Healthy: {action: NO_ACTION, urgency: ROUTINE}
+  At_Risk:
+    default: {action: PLAN_REPLACEMENT, urgency: SOON}
+    by_category:
+      interface_path: {action: CHECK_INTERFACE, urgency: SOON}
+      firmware_issue: {action: MONITOR, urgency: ROUTINE}
+      environmental_damage: {action: MONITOR, urgency: ROUTINE}
+  Critical: {action: REPLACE_IMMEDIATELY, urgency: URGENT}
+
+action_descriptions:
+  NO_ACTION: Nothing to do; drive is within all thresholds.
+  MONITOR: Keep the drive in service and watch the trend (firmware or environmental signals).
+  CHECK_INTERFACE: Inspect cable, backplane, connector and controller before touching the drive.
+  PLAN_REPLACEMENT: Schedule a replacement in the next maintenance window.
+  REPLACE_IMMEDIATELY: Evacuate data and replace the drive now.
